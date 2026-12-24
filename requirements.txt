@@ -3,3 +3,4 @@ langgraph
 python-dotenv
 requests
 pypdf
+pdfminer.six
