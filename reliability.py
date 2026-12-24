@@ -37,13 +37,23 @@ NOTICE_LEVELS = {
 SOURCE_NAMES = {"retraction-watch": "Retraction Watch", "publisher": "publisher"}
 
 
+def find_level(notices, problems=()):
+    """Find the most serious level. Any problem means at least UNKNOWN."""
+    levels = [NOTICE_LEVELS.get(n["type"], UNKNOWN) for n in notices]
+    if problems:
+        levels.append(UNKNOWN)
+    return max(levels, default=NONE)
+
+
+def title_says_retracted(title):
+    """Some databases only show a retraction in the title."""
+    return (title or "").lower().startswith(("retracted", "withdrawn"))
+
+
 def make_status(source, notices=(), problem=None):
     """Build a status from what one source told us."""
-    levels = [NOTICE_LEVELS.get(n["type"], UNKNOWN) for n in notices]
-    if problem:
-        levels.append(UNKNOWN)
     return {
-        "level": max(levels, default=NONE),
+        "level": find_level(notices, [problem] if problem else []),
         "notices": list(notices),
         "checked": [] if problem else [source],
         "problems": [f"{source}: {problem}"] if problem else [],
@@ -90,8 +100,8 @@ def crossref_status(paper):
             notices.append(notice)
 
     problem = None
-    title = ((paper.get("title") or [""])[0] or "").lower()
-    if title.startswith(("retracted", "withdrawn")) and not any(
+    title = (paper.get("title") or [""])[0]
+    if title_says_retracted(title) and not any(
         NOTICE_LEVELS.get(n["type"]) == RETRACTED for n in notices
     ):
         problem = "the title says retracted or withdrawn, but no notice is listed"
