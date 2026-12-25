@@ -15,6 +15,7 @@ To make academic research more accessible through AI-powered literature discover
 - Reports when the databases disagree, and shows missing details as missing.
 - Reads the text of research paper PDFs, several at a time, and finds their usual sections.
 - Gives the file name and page number for every quote, and checks that the words really are on that page.
+- Finds the sentences in your PDFs that fit a question best, and quotes them with their pages.
 - Finds duplicate PDFs, and says when a PDF is locked, damaged, incomplete or needs OCR.
 
 ## How to Use
@@ -36,11 +37,14 @@ Run the tests with `python -m unittest`.
 
 ```
 python read_papers.py
+python read_papers.py --ask "Does walking improve sleep?"
 python read_papers.py --find "sample size"
 python read_papers.py --section methods
 ```
 
 Add `--offline` to skip the online check. The PDFs and their text stay on your computer or Codespace. Only the DOI or PMID is sent to Crossref, PubMed and Semantic Scholar. The folder `papers` is not added to Git.
+
+`--ask` is a word search, not an AI. It quotes the sentences that share the most words with your question, and does not write an answer. If nothing fits, it says so.
 
 Every piece of evidence has one of three labels:
 
@@ -64,6 +68,7 @@ The program works without any keys. Set these as environment variables or GitHub
 - Scanned pages are reported, but not read. There is no OCR yet.
 - Tables, equations and raised numbers can lose their layout. For example, 10 to the power of -3 may be shown as "10-3". Text inside pictures is not read.
 - Sections are found by their headings. A section without a usual heading is reported as not found.
+- `--ask` matches words, not meaning. It can miss a sentence that uses another word or a short form, such as "IDA" for "iron deficiency anaemia". It can also quote a sentence that does not answer the question. It is made for questions in English.
 - Titles and authors read from a PDF are guesses until a database confirms them.
 - Always check important details in the original paper.
 

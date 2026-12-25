@@ -3,12 +3,14 @@
     python read_papers.py                       read all PDFs in the folder "papers"
     python read_papers.py a.pdf b.pdf           read only these files
     python read_papers.py --find "sample size"  quote every sentence with these words
+    python read_papers.py --ask "Does walking improve sleep?"  quotes that fit a question
     python read_papers.py --section methods     show one section of every paper
     python read_papers.py --offline             do not ask any database
 """
 import argparse
 import os
 
+from ask import BEST_PER_PAPER, ask, can_search, key_words
 from evidence import find_facts, find_quotes, show
 from paper_library import (
     best_title, check_online, compare, detail_conflicts, find_duplicates, list_pdfs,
@@ -158,6 +160,46 @@ def print_quotes(papers, words):
             print(f"  ... and {len(quotes) - QUOTES_TO_SHOW} more")
 
 
+def print_answer(papers, question):
+    """Show the quotes that fit a question best, paper by paper."""
+    results, unknown = ask(papers, question)
+    print(f"\n{'=' * 60}\nQUESTION: {question}")
+    print("Words searched for: " + ", ".join(key_words(question).values()))
+    if unknown:
+        print("In none of these papers: " + ", ".join(unknown)
+              + ". Try another word with the same meaning.")
+    print("These are quotes chosen by matching words. This is not an answer written by an AI.\n"
+          "A quote can match your words and still not answer your question.")
+    if not any(matches for _, matches in results):
+        print("\nNo matching evidence found. "
+              "This does not mean that the answer is no. Other words may work better.")
+    for paper, matches in results:
+        if not matches:
+            continue
+        print(f"\n{paper['filename']}: {shorten(best_title(paper)[0] or 'Title not found', 90)}")
+        warning = "WARNING: " if paper["status"]["level"] >= CONCERN else "Status: "
+        print(f"  {warning}{HEADLINES[paper['status']['level']]}")
+        if paper["state"] != FULL:
+            print(f"  Reading: {paper['state']}. There may be more in the unread pages.")
+        for match in matches[:BEST_PER_PAPER]:
+            print(f"- {show(match.quote)}")
+            if match.quote.section:
+                print(f"    section: {match.quote.section}")
+            if match.missing:
+                print(f"    does not mention: {', '.join(match.missing)}")
+        if len(matches) > BEST_PER_PAPER:
+            print(f"  ... and {len(matches) - BEST_PER_PAPER} weaker matches, not shown")
+    empty = [paper for paper, matches in results if not matches]
+    if empty:
+        print("\nSearched, but no matching sentences found:")
+    for paper in empty:
+        print(f"- {paper['filename']}" + ("" if paper["state"] == FULL
+                                          else f" (Reading: {paper['state']})"))
+    for paper in papers:
+        if not can_search(paper) and not paper["copy_of"]:
+            print(f"\n{paper['filename']}: NOT SEARCHED. {paper['state']}")
+
+
 def print_one_section(papers, name):
     """Show the full text of one section, page by page."""
     for paper in papers:
@@ -180,9 +222,12 @@ def main():
     parser = argparse.ArgumentParser(description="Read research papers from PDF files.")
     parser.add_argument("files", nargs="*", default=[FOLDER], help="PDF files or folders")
     parser.add_argument("--find", metavar="WORDS", help="quote sentences with these words")
+    parser.add_argument("--ask", metavar="QUESTION", help="quote sentences that fit a question")
     parser.add_argument("--section", choices=SECTION_NAMES, help="show one section")
     parser.add_argument("--offline", action="store_true", help="do not ask any database")
     choice = parser.parse_args()
+    if choice.ask is not None and not key_words(choice.ask):
+        parser.error("the question needs at least one word about its subject")
 
     paths = list_pdfs(p for p in choice.files if p != FOLDER or os.path.isdir(p))
     if not paths:
@@ -197,7 +242,9 @@ def main():
             print(f"Checking online: {paper['filename']}")
             check_online(paper)
 
-    if choice.find:
+    if choice.ask:
+        print_answer(papers, choice.ask)
+    elif choice.find:
         print_quotes(papers, choice.find)
     elif choice.section:
         print_one_section(papers, choice.section)
